@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Keno Sim">
+<meta name="theme-color" content="#060c1a">
+<title>4-Card Keno Simulator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #060c1a;
+    --panel: #0f172a;
+    --border: #1e293b;
+    --border2: #334155;
+    --muted: #475569;
+    --muted2: #334155;
+    --text: #e2e8f0;
+    --gold: #ffd700;
+    --orange: #f97316;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --green: #4ade80;
+    --red: #ef4444;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Courier New', monospace;
+    height: 100%;
+    overflow: hidden;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
+
+  /* ── HEADER ── */
+  #header {
+    padding: 10px 14px 6px;
+    text-align: center;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  #header .label { font-size: 8px; letter-spacing: 4px; color: var(--muted2); margin-bottom: 2px; }
+  #header .title {
+    font-size: 16px; font-weight: bold; letter-spacing: 2px;
+    background: linear-gradient(90deg, var(--gold), var(--orange), var(--purple), var(--cyan));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  #header .base { font-size: 8px; color: var(--muted2); margin-top: 1px; }
+
+  /* ── CONTROLS ── */
+  #controls {
+    padding: 8px 14px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ctrl-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .ctrl-row:last-child { margin-bottom: 0; }
+  .ctrl-label { font-size: 8px; color: var(--muted2); letter-spacing: 2px; white-space: nowrap; }
+
+  input[type=text] {
+    background: var(--panel); border: 1px solid #1e3a5f;
+    border-radius: 6px; color: var(--gold);
+    font-family: 'Courier New', monospace; font-size: 13px; font-weight: bold;
+    padding: 6px 8px; width: 90px; outline: none; text-align: center;
+    -webkit-appearance: none;
+  }
+  input[type=text].error { border-color: var(--red); color: var(--red); }
+
+  .btn {
+    border: none; border-radius: 6px; font-family: 'Courier New', monospace;
+    font-weight: bold; font-size: 11px; cursor: pointer; padding: 7px 12px;
+    white-space: nowrap; -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.15s;
+  }
+  .btn:active { opacity: 0.75; }
+  .btn-run {
+    background: linear-gradient(135deg, var(--gold), var(--orange), var(--purple));
+    color: #fff;
+  }
+  .btn-run:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+  .btn-stop { background: var(--red); color: #fff; }
+  .btn-stop:disabled { background: var(--border); color: var(--muted2); cursor: not-allowed; }
+  .btn-reset { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+  .preset-btn {
+    background: transparent; color: var(--muted2);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 4px 7px; font-size: 9px; cursor: pointer;
+    font-family: 'Courier New', monospace;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .preset-btn.active { background: #1e3a5f; color: var(--cyan); border-color: var(--cyan); }
+  .preset-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .speed-btn {
+    background: transparent; color: var(--muted2);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 4px 7px; font-size: 9px; cursor: pointer;
+    font-family: 'Courier New', monospace;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .speed-btn.active { background: #1e3a5f; color: var(--cyan); border-color: var(--cyan); }
+
+  /* ── PROGRESS ── */
+  #progress-wrap { padding: 0 14px 6px; flex-shrink: 0; }
+  .prog-labels { display: flex; justify-content: space-between; font-size: 8px; color: var(--muted2); margin-bottom: 3px; }
+  .prog-track { background: var(--panel); border-radius: 3px; height: 4px; }
+  .prog-fill {
+    background: linear-gradient(90deg, var(--gold), var(--orange), var(--purple), var(--cyan));
+    height: 100%; border-radius: 3px; transition: width 0.1s;
+  }
+
+  /* ── TABS ── */
+  #tabs {
+    display: flex; gap: 3px; padding: 6px 14px;
+    flex-shrink: 0; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #tabs::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 10px; font-size: 9px; cursor: pointer;
+    font-family: 'Courier New', monospace; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent; flex-shrink: 0;
+  }
+  .tab-btn.active { background: var(--border); color: var(--text); border-color: var(--border2); }
+
+  /* ── SCROLL AREA ── */
+  #content {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 10px 14px 20px;
+  }
+
+  /* ── SYSTEM GRID ── */
+  .sys-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .sys-panel {
+    background: var(--panel); border-radius: 8px;
+    padding: 10px; border: 1px solid var(--border);
+    position: relative; transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .sys-panel.leading { border-color: var(--sys-color); box-shadow: 0 0 14px var(--sys-glow); }
+  .leading-badge {
+    position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+    font-size: 7px; font-weight: bold; padding: 2px 8px; border-radius: 8px;
+    letter-spacing: 1px; color: #0a0f1e; white-space: nowrap;
+  }
+  .sys-name { font-size: 12px; font-weight: bold; letter-spacing: 1px; margin-bottom: 2px; }
+  .sys-desc { font-size: 7px; color: var(--muted); margin-bottom: 8px; line-height: 1.3; }
+
+  .card-scores { display: flex; gap: 3px; margin-bottom: 8px; }
+  .card-score {
+    flex: 1; border-radius: 4px; padding: 3px 0; text-align: center;
+    transition: background 0.2s;
+  }
+  .card-score .hits { font-size: 10px; font-weight: bold; }
+  .card-score .lbl { font-size: 6px; opacity: 0.8; }
+
+  .stat-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+  .stat-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+  .stat-box { background: #1e293b; border-radius: 5px; padding: 5px 3px; text-align: center; }
+  .stat-val { font-size: 12px; font-weight: bold; }
+  .stat-lbl { font-size: 7px; color: var(--muted); margin-top: 1px; }
+
+  .dist-label { font-size: 7px; color: var(--muted); margin-bottom: 3px; }
+  .dist-bars { display: flex; gap: 2px; align-items: flex-end; height: 28px; }
+  .dist-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .dist-bar { width: 100%; border-radius: 1px; transition: height 0.3s; }
+  .dist-bar-num { font-size: 6px; color: var(--muted2); margin-top: 1px; }
+
+  .dry-row { display: flex; justify-content: space-between; font-size: 7px; color: var(--muted); margin-top: 6px; }
+
+  /* ── HEATMAP ── */
+  .hm-title { font-size: 8px; color: var(--muted); margin-bottom: 6px; letter-spacing: 2px; text-transform: uppercase; }
+  .hm-grid { display: inline-grid; grid-template-columns: repeat(8, 1fr); gap: 2px; width: 100%; }
+  .hm-cell {
+    aspect-ratio: 1; border-radius: 2px; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 5px; font-weight: bold; transition: background 0.2s;
+    cursor: default;
+  }
+  .hm-legend { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .hm-legend-item { display: flex; gap: 3px; align-items: center; font-size: 7px; color: var(--muted); }
+  .hm-swatch { width: 12px; height: 8px; border-radius: 1px; }
+
+  .base-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 12px; }
+  .base-cell { background: var(--border); border-radius: 5px; padding: 5px 2px; text-align: center; border: 1px solid var(--border2); }
+  .base-num { font-size: 11px; font-weight: bold; color: var(--gold); }
+  .base-pct { font-size: 8px; color: var(--text); margin-top: 1px; }
+  .base-diff { font-size: 7px; margin-top: 1px; }
+
+  /* ── LOG ── */
+  .log-title { font-size: 8px; color: var(--muted); margin-bottom: 8px; letter-spacing: 2px; }
+  .log-row {
+    display: flex; gap: 6px; align-items: center;
+    padding: 4px 6px; border-radius: 4px; margin-bottom: 2px;
+    background: rgba(255,255,255,0.015);
+    border-left: 2px solid transparent;
+    font-size: 8px;
+  }
+  .log-row.notable { border-left-color: var(--purple); background: rgba(168,85,247,0.04); }
+  .log-row.jackpot { border-left-color: var(--gold); background: rgba(255,215,0,0.04); }
+  .log-num { color: var(--muted2); width: 28px; flex-shrink: 0; }
+  .log-base { color: var(--muted); flex-shrink: 0; }
+  .log-systems { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+  .log-sys { display: flex; gap: 2px; }
+  .log-score { font-size: 7px; padding: 1px 2px; border-radius: 2px; }
+  .log-pay { color: var(--gold); font-size: 7px; margin-left: auto; flex-shrink: 0; }
+  .log-empty { font-size: 11px; color: var(--muted2); text-align: center; padding: 20px; }
+
+  /* ── PAY TABLE ── */
+  .pt-section { font-size: 8px; color: var(--muted); margin-bottom: 6px; letter-spacing: 2px; text-transform: uppercase; }
+  .pt-active {
+    background: rgba(255,215,0,0.06); border: 1px solid rgba(255,215,0,0.3);
+    border-radius: 8px; padding: 10px; margin-bottom: 14px;
+  }
+  .pt-active-title { font-size: 9px; color: var(--gold); font-weight: bold; margin-bottom: 8px; letter-spacing: 1px; }
+  .pt-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .pt-card { border-radius: 5px; padding: 6px 3px; text-align: center; }
+  .pt-hit { font-size: 7px; opacity: 0.7; margin-bottom: 1px; }
+  .pt-pay { font-size: 15px; font-weight: bold; }
+  .pt-lbl { font-size: 6px; margin-top: 1px; }
+
+  .pt-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 12px; }
+  .pt-table { border-collapse: collapse; font-size: 8px; min-width: 100%; }
+  .pt-table th { padding: 5px 6px; font-weight: normal; font-size: 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .pt-table td { padding: 4px 6px; text-align: center; border-bottom: 1px solid #0f172a; }
+  .pt-table .hits-col { color: #64748b; font-weight: bold; text-align: left; }
+  .pt-table .active-col { background: rgba(255,215,0,0.04); }
+  .pt-table .active-win { color: var(--gold); font-weight: bold; }
+  .pt-table .other-win { color: #94a3b8; }
+  .pt-table .no-win { color: var(--border2); }
+
+  .pt-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pt-stat { background: var(--bg); border-radius: 6px; padding: 8px; text-align: center; border: 1px solid var(--border); }
+  .pt-stat-val { font-size: 13px; font-weight: bold; }
+  .pt-stat-lbl { font-size: 7px; color: var(--muted); margin-top: 2px; }
+
+  /* ── FINAL SUMMARY ── */
+  .summary-wrap {
+    margin-top: 16px; padding: 12px;
+    background: rgba(168,85,247,0.05);
+    border-radius: 8px; border: 1px solid rgba(168,85,247,0.2);
+    text-align: center;
+  }
+  .summary-title { font-size: 12px; color: var(--purple); font-weight: bold; margin-bottom: 10px; }
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .summary-card {
+    background: var(--panel); border-radius: 6px; padding: 8px;
+    border: 1px solid var(--border);
+  }
+  .summary-card.winner { }
+  .summary-sys { font-size: 10px; font-weight: bold; margin-bottom: 3px; }
+  .summary-roi { font-size: 16px; font-weight: bold; color: var(--gold); }
+  .summary-detail { font-size: 8px; color: var(--muted); margin-top: 2px; }
+  .summary-star { font-size: 8px; margin-top: 4px; letter-spacing: 1px; }
+
+  /* ── UTILS ── */
+  .panel { background: var(--panel); border-radius: 8px; padding: 12px; border: 1px solid var(--border); }
+  .divider { width: 1px; height: 22px; background: var(--border); flex-shrink: 0; }
+  .spacer { flex: 1; }
+  .ml-auto { margin-left: auto; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="label">FOUR CARD KENO · SYSTEM COMPARISON</div>
+    <div class="title" id="main-title">1000 CYCLE ANALYSIS</div>
+    <div class="base">Base: 52·53·54 / 62·63·64 / 72·73·74</div>
+  </div>
+
+  <div id="controls">
+    <div class="ctrl-row">
+      <span class="ctrl-label">CYCLES</span>
+      <input type="text" id="cycles-input" value="1000" maxlength="7">
+      <div style="display:flex;gap:3px" id="preset-btns">
+        <button class="preset-btn" data-v="100">100</button>
+        <button class="preset-btn" data-v="500">500</button>
+        <button class="preset-btn active" data-v="1000">1k</button>
+        <button class="preset-btn" data-v="10000">10k</button>
+        <button class="preset-btn" data-v="100000">100k</button>
+        <button class="preset-btn" data-v="1000000">1M</button>
+      </div>
+      <div class="divider"></div>
+      <button class="btn btn-run" id="btn-run">▶ RUN 1,000</button>
+      <button class="btn btn-stop" id="btn-stop" disabled>⏹</button>
+      <button class="btn btn-reset" id="btn-reset">↺</button>
+    </div>
+    <div class="ctrl-row">
+      <span class="ctrl-label">SPEED</span>
+      <div style="display:flex;gap:3px">
+        <button class="speed-btn" data-v="300">SLOW</button>
+        <button class="speed-btn" data-v="100">MED</button>
+        <button class="speed-btn active" data-v="50">FAST</button>
+        <button class="speed-btn" data-v="10">MAX</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="progress-wrap">
+    <div class="prog-labels">
+      <span>PROGRESS</span>
+      <span id="prog-text">0 / 1,000 (0%)</span>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+
+  <div id="tabs">
+    <button class="tab-btn active" data-tab="compare">Compare</button>
+    <button class="tab-btn" data-tab="heatmap">Heat Map</button>
+    <button class="tab-btn" data-tab="log">Cycle Log</button>
+    <button class="tab-btn" data-tab="paytable">Pay Table</button>
+  </div>
+
+  <div id="content">
+    <!-- compare -->
+    <div id="tab-compare">
+      <div class="sys-grid" id="sys-grid"></div>
+      <div id="final-summary" style="display:none"></div>
+    </div>
+    <!-- heatmap -->
+    <div id="tab-heatmap" style="display:none">
+      <div class="panel">
+        <div class="hm-title" id="hm-title">Draw Heat Map — 0 cycles</div>
+        <div class="hm-grid" id="hm-grid"></div>
+        <div class="hm-legend">
+          <div class="hm-legend-item">
+            <div class="hm-swatch" style="background:linear-gradient(90deg,#321900,#ffd700)"></div>Base hits
+          </div>
+          <div class="hm-legend-item">
+            <div class="hm-swatch" style="background:linear-gradient(90deg,#001a1a,#00b4d8)"></div>Field hits
+          </div>
+        </div>
+        <div style="margin-top:14px">
+          <div class="hm-title">Base Number Hit Frequency</div>
+          <div class="base-grid" id="base-grid"></div>
+          <div style="font-size:7px;color:var(--muted2);margin-top:6px">
+            Expected ~25.0% · Gold border = above expected
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- log -->
+    <div id="tab-log" style="display:none">
+      <div class="panel">
+        <div class="log-title">NOTABLE CYCLES (5+ hits on any card)</div>
+        <div id="log-list"></div>
+      </div>
+    </div>
+    <!-- paytable -->
+    <div id="tab-paytable" style="display:none">
+      <div class="panel">
+        <div class="pt-section">Machine Pay Table</div>
+        <div style="font-size:8px;color:var(--muted2);margin-bottom:12px">Per coin wagered · Simulator uses 7-spot column</div>
+        <div class="pt-active">
+          <div class="pt-active-title">★ ACTIVE — 7 SPOTS MARKED</div>
+          <div class="pt-cards">
+            <div class="pt-card" style="background:#64748b">
+              <div class="pt-hit" style="color:#0a0f1e">3/7</div>
+              <div class="pt-pay" style="color:#0a0f1e">1x</div>
+              <div class="pt-lbl" style="color:#0a0f1e">PUSH</div>
+            </div>
+            <div class="pt-card" style="background:#a78bfa">
+              <div class="pt-hit" style="color:#0a0f1e">4/7</div>
+              <div class="pt-pay" style="color:#0a0f1e">2x</div>
+              <div class="pt-lbl" style="color:#0a0f1e">SMALL</div>
+            </div>
+            <div class="pt-card" style="background:#4ade80">
+              <div class="pt-hit" style="color:#0a0f1e">5/7</div>
+              <div class="pt-pay" style="color:#0a0f1e">22x</div>
+              <div class="pt-lbl" style="color:#0a0f1e">GOOD</div>
+            </div>
+            <div class="pt-card" style="background:#00e5ff">
+              <div class="pt-hit" style="color:#0a0f1e">6/7</div>
+              <div class="pt-pay" style="color:#0a0f1e">422x</div>
+              <div class="pt-lbl" style="color:#0a0f1e">MAJOR</div>
+            </div>
+            <div class="pt-card" style="background:#ffd700">
+              <div class="pt-hit" style="color:#0a0f1e">7/7</div>
+              <div class="pt-pay" style="color:#0a0f1e">7000x</div>
+              <div class="pt-lbl" style="color:#0a0f1e">JACKPOT</div>
+            </div>
+          </div>
+        </div>
+        <div class="pt-section">Full Pay Table Reference</div>
+        <div class="pt-table-wrap">
+          <table class="pt-table" id="pt-full-table"></table>
+        </div>
+        <div class="pt-stats">
+          <div class="pt-stat">
+            <div class="pt-stat-val" style="color:var(--red)">~28%</div>
+            <div class="pt-stat-lbl">House Edge (7-spot)</div>
+          </div>
+          <div class="pt-stat">
+            <div class="pt-stat-val" style="color:var(--muted)">1:40,878</div>
+            <div class="pt-stat-lbl">Odds of 7/7</div>
+          </div>
+          <div class="pt-stat">
+            <div class="pt-stat-val" style="color:var(--muted)">1:237</div>
+            <div class="pt-stat-lbl">Odds of 6/7</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────
+const BASE_NUMBERS = [52,53,54,62,63,64,72,73,74];
+
+const SYSTEMS = {
+  diagonal:    { name:"Diagonal",       color:"#ffd700", glow:"rgba(255,215,0,0.35)",      desc:"Drops diagonal pairs, symmetric rotation around 63",
+                 cards:[{l:"A",n:[53,54,62,63,64,73,74]},{l:"B",n:[52,53,62,63,64,72,73]},{l:"C",n:[52,53,54,62,63,64,74]},{l:"D",n:[52,54,62,63,64,72,73]}] },
+  centerHeavy: { name:"Center-Heavy",   color:"#f97316", glow:"rgba(249,115,22,0.35)",     desc:"Drops opposite corners, 63 on all cards",
+                 cards:[{l:"A",n:[53,54,62,63,64,72,73]},{l:"B",n:[52,53,62,63,64,73,74]},{l:"C",n:[53,54,62,63,64,73,74]},{l:"D",n:[52,53,62,63,64,72,73]}] },
+  cornerPair:  { name:"Corner-Pair",    color:"#06b6d4", glow:"rgba(6,182,212,0.35)",      desc:"Clustered edge drops, directional L-shapes",
+                 cards:[{l:"A",n:[54,62,63,64,72,73,74]},{l:"B",n:[52,53,62,63,72,73,74]},{l:"C",n:[52,53,54,62,63,64,74]},{l:"D",n:[52,53,54,62,63,72,73]}] },
+  combined:    { name:"Combined",       color:"#a855f7", glow:"rgba(168,85,247,0.35)",     desc:"Center anchor + L-shapes, no blind spots",
+                 cards:[{l:"A",n:[54,62,63,64,72,73,74]},{l:"B",n:[52,53,62,63,64,72,73]},{l:"C",n:[52,53,54,62,63,64,74]},{l:"D",n:[52,54,62,63,64,72,73]}] },
+};
+
+const PAYOUT = {7:7000,6:422,5:22,4:2,3:1,2:0,1:0,0:0};
+const FULL_PT = {
+  1:{1:3}, 2:{2:15}, 3:{2:2,3:48}, 4:{2:2,3:5,4:100},
+  5:{3:3,4:13,5:838}, 6:{3:3,4:4,5:75,6:1660},
+  7:{3:1,4:2,5:22,6:422,7:7000},
+  8:{4:2,5:13,6:100,7:1670,8:10000},
+  9:{4:1,5:6,6:44,7:362,8:4700,9:10000},
+  10:{5:5,6:24,7:146,8:1000,9:4500,10:10000},
+};
+const SCORE_LABEL = {7:"JKPT",6:"MAJOR",5:"GOOD",4:"SMALL",3:"PUSH",2:"—",1:"—",0:"—"};
+
+function hitColor(h) {
+  if(h===7) return "#ffd700"; if(h===6) return "#00e5ff";
+  if(h===5) return "#4ade80"; if(h===4) return "#a78bfa";
+  if(h===3) return "#64748b"; return "#1e293b";
+}
+function hitText(h) { return h>=4?"#0a0f1e":"#475569"; }
+
+// ── SIM STATE ─────────────────────────────────────────────────
+// Streaming accumulators — no cycle array stored, O(1) memory
+let acc = {};          // per-system accumulated stats
+let hitCounts = {};    // heatmap counts
+let cycleCount = 0;
+let running = false, simInterval = null;
+let speed = 50, TOTAL = 1000, currentDraw = null, inputError = "";
+
+// Rolling notable log — capped at 300 entries max
+const MAX_LOG = 300;
+let notableLog = [];
+
+function initAcc(){
+  acc = {};
+  Object.keys(SYSTEMS).forEach(k=>{
+    acc[k] = {
+      dist:    {0:0,1:0,2:0,3:0,4:0,5:0,6:0,7:0},
+      totalHits: 0,
+      totalPayout: 0,
+      jackpots: 0,
+      majorWins: 0,
+      multiCardHits: 0,
+      bestCyclePayout: 0,
+      // dry spell tracking
+      longestDry: 0,
+      curDry: 0,
+      drySpellSum: 0,
+      drySpellCount: 0,
+      lastWin: -1,
+    };
+  });
+  hitCounts = {};
+  cycleCount = 0;
+  notableLog = [];
+  currentDraw = null;
+}
+
+function getStats(){
+  if(!cycleCount) return null;
+  const out = {};
+  Object.entries(acc).forEach(([k,a])=>{
+    const totalCards = cycleCount * 4;
+    const avg = totalCards > 0 ? (a.totalHits / totalCards).toFixed(2) : "0.00";
+    const roi = cycleCount > 0 ? ((a.totalPayout / (cycleCount * 4)) * 100).toFixed(1) : "0.0";
+    const avgBetween = a.drySpellCount > 0 ? (a.drySpellSum / a.drySpellCount).toFixed(1) : "—";
+    out[k] = { ...a, avg, roi, avgBetween,
+      total: a.totalPayout, best: a.bestCyclePayout,
+      longest: a.longestDry };
+  });
+  return out;
+}
+
+// ── DRAW ─────────────────────────────────────────────────────
+function drawKeno() {
+  const pool=Array.from({length:80},(_,i)=>i+1);
+  const drawn=new Set();
+  while(drawn.size<20){ const i=Math.floor(Math.random()*pool.length); drawn.add(pool.splice(i,1)[0]); }
+  return drawn;
+}
+function scoreCard(nums,drawn){ return nums.filter(n=>drawn.has(n)).length; }
+
+function runCycle(drawn){
+  const result={};
+  let anyNotable = false;
+  Object.entries(SYSTEMS).forEach(([k,sys])=>{
+    const scores = sys.cards.map(c=>scoreCard(c.n,drawn));
+    const payout = scores.reduce((s,h)=>s+PAYOUT[h],0);
+    const best = Math.max(...scores);
+    const multiHit = scores.filter(h=>h>=5).length;
+    result[k] = {scores,payout,best,multiHit};
+
+    // accumulate
+    const a = acc[k];
+    scores.forEach(h=>{ a.dist[h]++; a.totalHits+=h; });
+    a.totalPayout += payout;
+    if(best===7) a.jackpots++;
+    if(best>=6) a.majorWins++;
+    if(multiHit>=2) a.multiCardHits++;
+    if(payout > a.bestCyclePayout) a.bestCyclePayout = payout;
+    // dry spell
+    if(payout>0){
+      if(a.lastWin>=0){ a.drySpellSum+=(cycleCount-a.lastWin-1); a.drySpellCount++; }
+      a.longestDry = Math.max(a.longestDry, a.curDry);
+      a.curDry = 0; a.lastWin = cycleCount;
+    } else { a.curDry++; }
+
+    if(best>=5) anyNotable=true;
+  });
+
+  // heatmap
+  drawn.forEach(n=>{ hitCounts[n]=(hitCounts[n]||0)+1; });
+
+  // notable log (capped)
+  if(anyNotable){
+    const baseHits=BASE_NUMBERS.filter(n=>drawn.has(n)).length;
+    if(notableLog.length>=MAX_LOG) notableLog.shift();
+    notableLog.push({id:cycleCount, result, baseHits});
+  }
+
+  cycleCount++;
+  return result;
+}
+
+function leadingKey(stats){
+  if(!stats) return null;
+  return Object.entries(stats).sort((a,b)=>b[1].total-a[1].total)[0][0];
+}
+
+// ── RENDER ─────────────────────────────────────────────────────
+function renderSysGrid(){
+  const stats = getStats();
+  const leader = leadingKey(stats);
+  const grid = document.getElementById("sys-grid");
+  grid.innerHTML = "";
+  Object.entries(SYSTEMS).forEach(([k,sys])=>{
+    const s = stats?.[k];
+    const cs = currentDraw?.[k]?.scores;
+    const isLead = cycleCount >= 50 && leader === k;
+    const dist = s?.dist || {0:0,1:0,2:0,3:0,4:0,5:0,6:0,7:0};
+    const maxDist = Math.max(...Object.values(dist), 1);
+
+    const panel = document.createElement("div");
+    panel.className = "sys-panel" + (isLead ? " leading" : "");
+    panel.style.setProperty("--sys-color", sys.color);
+    panel.style.setProperty("--sys-glow", sys.glow);
+
+    let html = "";
+    if(isLead) html += `<div class="leading-badge" style="background:${sys.color}">LEADING</div>`;
+    html += `<div class="sys-name" style="color:${sys.color}">${sys.name}</div>`;
+    html += `<div class="sys-desc">${sys.desc}</div>`;
+
+    if(cs){
+      html += `<div class="card-scores">`;
+      cs.forEach(h=>{
+        html += `<div class="card-score" style="background:${hitColor(h)};${h>=6?"border:1px solid #ffd700":""}">
+          <div class="hits" style="color:${hitText(h)}">${h}/7</div>
+          <div class="lbl" style="color:${hitText(h)}">${SCORE_LABEL[h]}</div>
+        </div>`;
+      });
+      html += `</div>`;
+    }
+
+    if(s){
+      html += `<div class="stat-row">
+        <div class="stat-box"><div class="stat-val" style="color:${sys.color}">${s.avg}/7</div><div class="stat-lbl">Avg Hits</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:${sys.color}">${s.jackpots}</div><div class="stat-lbl">Jackpots</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:${sys.color}">${s.roi}%</div><div class="stat-lbl">ROI</div></div>
+      </div>`;
+      html += `<div class="stat-row2">
+        <div class="stat-box"><div class="stat-val">${s.majorWins}</div><div class="stat-lbl">Major (6+)</div></div>
+        <div class="stat-box"><div class="stat-val">${s.multiCardHits}</div><div class="stat-lbl">Multi-Card</div></div>
+        <div class="stat-box"><div class="stat-val">${s.total.toLocaleString()}x</div><div class="stat-lbl">Total Pay</div></div>
+        <div class="stat-box"><div class="stat-val">${s.best.toLocaleString()}x</div><div class="stat-lbl">Best Cycle</div></div>
+      </div>`;
+      html+=`<div class="dist-label">Hit distribution</div>`;
+      html+=`<div class="dist-bars">`;
+      [0,1,2,3,4,5,6,7].forEach(h=>{
+        const cnt=dist[h]||0;
+        const ht=Math.max(2,(cnt/maxDist)*26);
+        html+=`<div class="dist-bar-wrap">
+          <div class="dist-bar" style="height:${ht}px;background:${hitColor(h)}"></div>
+          <div class="dist-bar-num">${h}</div>
+        </div>`;
+      });
+      html+=`</div>`;
+      html+=`<div class="dry-row">
+        <span>Dry: <span style="color:#ef4444">${s.longest}</span></span>
+        <span>Avg gap: <span style="color:#94a3b8">${s.avgBetween}</span></span>
+      </div>`;
+    }
+
+    panel.innerHTML=html;
+    grid.appendChild(panel);
+  });
+
+  // final summary
+  const fs = document.getElementById("final-summary");
+  if(cycleCount === TOTAL && !running && stats){
+    fs.style.display = "block";
+    const leader2 = leadingKey(stats);
+    let sh = `<div class="summary-wrap"><div class="summary-title">✓ ${TOTAL.toLocaleString()} Cycles Complete</div>`;
+    sh += `<div class="summary-grid">`;
+    Object.entries(SYSTEMS).forEach(([k,sys])=>{
+      const s = stats[k];
+      const win = leader2 === k;
+      sh += `<div class="summary-card${win?" winner":""}" style="border-color:${win?sys.color:"var(--border)"}">
+        <div class="summary-sys" style="color:${sys.color}">${sys.name}</div>
+        <div class="summary-roi">${s.roi}%</div>
+        <div class="summary-detail">${s.total.toLocaleString()}x · ${s.jackpots} jkpts</div>
+        ${win?`<div class="summary-star" style="color:${sys.color}">★ WINNER</div>`:""}
+      </div>`;
+    });
+    sh += `</div></div>`;
+    fs.innerHTML = sh;
+  } else {
+    fs.style.display = "none";
+  }
+}
+
+function renderHeatmap(){
+  const total = cycleCount;
+  document.getElementById("hm-title").textContent=`Draw Heat Map — ${total.toLocaleString()} cycles`;
+  const maxHit=Math.max(1,...Object.values(hitCounts));
+  const grid=document.getElementById("hm-grid");
+  if(!grid.children.length){
+    // build cells once
+    for(let n=1;n<=80;n++){
+      const cell=document.createElement("div");
+      cell.className="hm-cell";
+      cell.id=`hm-${n}`;
+      if(BASE_NUMBERS.includes(n)){
+        const idx=BASE_NUMBERS.indexOf(n)+1;
+        cell.textContent=idx;
+      }
+      grid.appendChild(cell);
+    }
+  }
+  for(let n=1;n<=80;n++){
+    const cell=document.getElementById(`hm-${n}`);
+    const count=hitCounts[n]||0;
+    const isBase=BASE_NUMBERS.includes(n);
+    const intensity=count/maxHit;
+    let bg;
+    if(count===0){ bg=isBase?"#1a2744":"#0f172a"; }
+    else if(isBase){ const r=Math.round(50+intensity*205),g=Math.round(intensity*180); bg=`rgb(${r},${g},0)`; }
+    else{ const v=Math.round(intensity*120); bg=`rgb(0,${v},${Math.round(v*1.5)})`; }
+    cell.style.background=bg;
+    cell.style.border=isBase?`1px solid ${count>0?"#ffd700":"#1e3a5f"}`:"none";
+    const textDark=count>maxHit*0.6?"#0a0f1e":"#334155";
+    cell.style.color=textDark;
+  }
+
+  // base grid
+  const bg2=document.getElementById("base-grid");
+  bg2.innerHTML="";
+  BASE_NUMBERS.forEach(n=>{
+    const count=hitCounts[n]||0;
+    const pct=cycleCount>0?((count/cycleCount)*100).toFixed(1):0;
+    const diff=(pct-25).toFixed(1);
+    const hot=parseFloat(pct)>25;
+    bg2.innerHTML+=`<div class="base-cell" style="border-color:${hot?"#ffd700":"var(--border2)"}">
+      <div class="base-num">${n}</div>
+      <div class="base-pct">${pct}%</div>
+      <div class="base-diff" style="color:${hot?"#4ade80":"#ef4444"}">${hot?"+":""}${diff}%</div>
+    </div>`;
+  });
+}
+
+function renderLog(){
+  const list = document.getElementById("log-list");
+  if(!notableLog.length){
+    list.innerHTML=`<div class="log-empty">No notable cycles yet — run the simulation</div>`;
+    return;
+  }
+  let html = "";
+  notableLog.slice(-200).forEach(cycle=>{
+    const best = Math.max(...Object.keys(SYSTEMS).map(k=>cycle.result[k].best));
+    const cls = best===7 ? "jackpot" : "notable";
+    html += `<div class="log-row ${cls}">
+      <span class="log-num">#${cycle.id+1}</span>
+      <span class="log-base">B:${cycle.baseHits}/9</span>
+      <div class="log-systems">`;
+    Object.entries(SYSTEMS).forEach(([k,sys])=>{
+      const s = cycle.result[k];
+      html += `<div class="log-sys">`;
+      s.scores.forEach(h=>{
+        html += `<span class="log-score" style="background:${hitColor(h)};color:${hitText(h)}">${h}</span>`;
+      });
+      if(s.payout>0) html += `<span style="color:${sys.color};font-size:7px;margin-left:1px">+${s.payout}</span>`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+    if(best===7) html += `<span style="font-size:10px">🎰</span>`;
+    html += `</div>`;
+  });
+  list.innerHTML = html;
+}
+
+function renderPayTable(){
+  const tbl=document.getElementById("pt-full-table");
+  if(tbl.innerHTML) return; // build once
+  let h=`<thead><tr><th class="hits-col" style="color:var(--muted);border-bottom:1px solid var(--border)">HITS</th>`;
+  for(let s=1;s<=10;s++){
+    h+=`<th style="color:${s===7?"var(--gold)":"var(--muted)"};font-weight:${s===7?"bold":"normal"};border-bottom:1px solid ${s===7?"rgba(255,215,0,0.3)":"var(--border)"};background:${s===7?"rgba(255,215,0,0.04)":"transparent"}">${s}SP</th>`;
+  }
+  h+=`</tr></thead><tbody>`;
+  for(let hits=1;hits<=10;hits++){
+    h+=`<tr><td class="hits-col">${hits}</td>`;
+    for(let spots=1;spots<=10;spots++){
+      const pay=FULL_PT[spots]?.[hits];
+      const isAct=spots===7, isWin=pay>0;
+      h+=`<td class="${isAct?"active-col":""} ${isWin?(isAct?"active-win":"other-win"):"no-win"}">${pay!==undefined?pay.toLocaleString():"—"}</td>`;
+    }
+    h+=`</tr>`;
+  }
+  h+=`</tbody>`;
+  tbl.innerHTML=h;
+}
+
+// ── TAB SWITCHING ─────────────────────────────────────────────
+let activeTab="compare";
+function switchTab(tab){
+  activeTab=tab;
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  ["compare","heatmap","log","paytable"].forEach(t=>{
+    document.getElementById(`tab-${t}`).style.display=t===tab?"block":"none";
+  });
+  if(tab==="heatmap") renderHeatmap();
+  if(tab==="log") renderLog();
+  if(tab==="paytable") renderPayTable();
+}
+document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+
+// ── CONTROLS ─────────────────────────────────────────────────
+function setControlsEnabled(en){
+  document.getElementById("cycles-input").disabled=!en;
+  document.querySelectorAll(".preset-btn").forEach(b=>b.disabled=!en);
+  document.getElementById("btn-run").disabled=!en||!!inputError;
+  document.getElementById("btn-stop").disabled=en;
+}
+
+document.getElementById("cycles-input").addEventListener("input",e=>{
+  const val=e.target.value.replace(/[^0-9]/g,"");
+  e.target.value=val;
+  const n=parseInt(val,10);
+  if(!val||isNaN(n)){ inputError="Enter a number"; }
+  else if(n<10){ inputError="Min 10"; }
+  else if(n>1000000){ inputError="Max 1,000,000"; }
+  else { inputError=""; TOTAL=n; updateRunBtn(); updateTitle(); }
+  e.target.classList.toggle("error",!!inputError);
+  document.getElementById("btn-run").disabled=!!inputError||running;
+});
+
+document.querySelectorAll(".preset-btn").forEach(b=>{
+  b.addEventListener("click",()=>{
+    const v=parseInt(b.dataset.v);
+    TOTAL=v;
+    document.getElementById("cycles-input").value=v>=1000000?"1000000":v>=1000?(v/1000)*1000+"":v;
+    document.querySelectorAll(".preset-btn").forEach(x=>x.classList.toggle("active",x===b));
+    inputError="";
+    document.getElementById("cycles-input").classList.remove("error");
+    document.getElementById("btn-run").disabled=running;
+    updateRunBtn(); updateTitle();
+  });
+});
+
+document.querySelectorAll(".speed-btn").forEach(b=>{
+  b.addEventListener("click",()=>{
+    speed=parseInt(b.dataset.v);
+    document.querySelectorAll(".speed-btn").forEach(x=>x.classList.toggle("active",x===b));
+  });
+});
+
+function updateRunBtn(){
+  document.getElementById("btn-run").textContent=`▶ RUN ${TOTAL.toLocaleString()}`;
+}
+function updateTitle(){
+  document.getElementById("main-title").textContent=`${TOTAL.toLocaleString()} CYCLE ANALYSIS`;
+}
+function updateProgress(){
+  const pct = TOTAL > 0 ? Math.round((cycleCount / TOTAL) * 100) : 0;
+  document.getElementById("prog-fill").style.width = pct + "%";
+  document.getElementById("prog-text").textContent = `${cycleCount.toLocaleString()} / ${TOTAL.toLocaleString()} (${pct}%)`;
+}
+
+// ── SIMULATION ─────────────────────────────────────────────────
+function startSim(){
+  if(running || inputError) return;
+  initAcc();
+  running = true;
+  setControlsEnabled(false);
+  document.getElementById("final-summary").style.display = "none";
+  document.getElementById("log-list").innerHTML = "";
+  updateProgress();
+
+  const BATCH = speed<=10 ? 500 : speed<=50 ? 50 : speed<=100 ? 10 : 2;
+  const INTERVAL = speed<=10 ? 16 : speed<=50 ? 30 : speed;
+
+  simInterval = setInterval(()=>{
+    if(cycleCount >= TOTAL){
+      clearInterval(simInterval); running = false;
+      setControlsEnabled(true); renderAll(); return;
+    }
+    for(let b = 0; b < BATCH && cycleCount < TOTAL; b++){
+      const drawn = drawKeno();
+      currentDraw = runCycle(drawn);
+    }
+    updateProgress();
+    renderAll();
+  }, INTERVAL);
+}
+
+function stopSim(){
+  clearInterval(simInterval); running = false;
+  setControlsEnabled(true); renderAll();
+}
+
+function resetSim(){
+  clearInterval(simInterval); running = false;
+  initAcc();
+  setControlsEnabled(true);
+  updateProgress();
+  document.getElementById("sys-grid").innerHTML = "";
+  document.getElementById("final-summary").style.display = "none";
+  document.getElementById("log-list").innerHTML = "";
+  renderSysGrid();
+}
+
+function renderAll(){
+  if(activeTab==="compare") renderSysGrid();
+  else if(activeTab==="heatmap") renderHeatmap();
+  else if(activeTab==="log") renderLog();
+  if(activeTab!=="compare") renderSysGrid();
+}
+
+document.getElementById("btn-run").addEventListener("click", startSim);
+document.getElementById("btn-stop").addEventListener("click", stopSim);
+document.getElementById("btn-reset").addEventListener("click", resetSim);
+
+// ── INIT ─────────────────────────────────────────────────────
+initAcc();
+renderSysGrid();
+renderPayTable();
+</script>
+</body>
+</html>
